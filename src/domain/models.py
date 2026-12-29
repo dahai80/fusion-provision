@@ -35,6 +35,9 @@ class CreateServerReq:
     ssh_key_name: Optional[str] = None
     tags: dict = field(default_factory=dict)
     zone: Optional[str] = None  # GCP 需 zone；缺省由适配器派生 {region}-a
+    # 阿里云 VPC 开通必传；GCP 忽略（默认网络）
+    vswitch_id: Optional[str] = None
+    security_group_id: Optional[str] = None
 
 
 @dataclass(frozen=True)

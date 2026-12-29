@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 
+from ..adapters.aliyun import AliyunProvider
 from ..adapters.base import ProvisionError
 from ..adapters.gcp import GcpProvider
 from ..domain.models import BootstrapSpec, ServerStatus
@@ -16,9 +17,14 @@ LEDGER_PATH = Path(os.environ.get("FUSION_PROVISION_DB", "~/.fusion/provision/le
 
 
 def _provider(name: str):
-    if name != "gcp":
-        raise ProvisionError("FP-1002", f"unknown provider: {name} (MVP: gcp only)")
-    return GcpProvider(project_id=os.environ.get("GCP_PROJECT_ID", ""))
+    if name == "gcp":
+        return GcpProvider(project_id=os.environ.get("GCP_PROJECT_ID", ""))
+    if name == "aliyun":
+        return AliyunProvider(
+            access_key_id=os.environ.get("ALIYUN_ACCESS_KEY_ID", ""),
+            access_key_secret=os.environ.get("ALIYUN_ACCESS_KEY_SECRET", ""),
+        )
+    raise ProvisionError("FP-1002", f"unknown provider: {name} (supported: gcp, aliyun)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -36,6 +42,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ssh-key", default="", help="bootstrap: SSH 公钥全文")
     parser.add_argument("--userdata", default="", help="bootstrap: cloud-init userdata")
     parser.add_argument("--install-cmd", action="append", default=[], help="bootstrap: 可重复，按序执行")
+    parser.add_argument("--vswitch-id", default="", help="aliyun VPC 开通必传")
+    parser.add_argument("--security-group-id", default="", help="aliyun VPC 开通必传")
     args = parser.parse_args(argv)
 
     try:
@@ -86,6 +94,8 @@ def _make_req(args) -> "CreateServerReq":
         provider=args.provider, region=args.region, zone=args.zone or None,
         instance_type=args.instance_type, image_id=args.image_id,
         client_token=args.client_token or uuid.uuid4().hex,
+        vswitch_id=args.vswitch_id or None,
+        security_group_id=args.security_group_id or None,
     )
 
 
