@@ -10,21 +10,29 @@ from pathlib import Path
 from ..adapters.aliyun import AliyunProvider
 from ..adapters.base import ProvisionError
 from ..adapters.gcp import GcpProvider
+from ..adapters.oci import OciProvider
 from ..domain.models import BootstrapSpec, ServerStatus
 from ..store.ledger import Ledger
 
 LEDGER_PATH = Path(os.environ.get("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
 
 
-def _provider(name: str):
+def _provider(name: str, region: str):
     if name == "gcp":
         return GcpProvider(project_id=os.environ.get("GCP_PROJECT_ID", ""))
     if name == "aliyun":
         return AliyunProvider(
             access_key_id=os.environ.get("ALIYUN_ACCESS_KEY_ID", ""),
             access_key_secret=os.environ.get("ALIYUN_ACCESS_KEY_SECRET", ""),
+            region=region,
         )
-    raise ProvisionError("FP-1002", f"unknown provider: {name} (supported: gcp, aliyun)")
+    if name == "oci":
+        return OciProvider(
+            compartment_id=os.environ.get("OCI_COMPARTMENT_ID", ""),
+            profile=os.environ.get("OCI_PROFILE", "DEFAULT"),
+            region=os.environ.get("OCI_REGION", ""),
+        )
+    raise ProvisionError("FP-1002", f"unknown provider: {name} (supported: gcp, aliyun, oci)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -39,16 +47,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--client-token", default="")
     parser.add_argument("--instance-id", default="")
     parser.add_argument("--db", type=Path, default=LEDGER_PATH)
+    parser.add_argument("--vswitch-id", default="", help="aliyun VPC 交换机 / OCI 子网 ID")
+    parser.add_argument("--security-group-id", default="", help="aliyun 安全组 / OCI NSG ID")
     parser.add_argument("--ssh-key", default="", help="bootstrap: SSH 公钥全文")
     parser.add_argument("--userdata", default="", help="bootstrap: cloud-init userdata")
     parser.add_argument("--install-cmd", action="append", default=[], help="bootstrap: 可重复，按序执行")
-    parser.add_argument("--vswitch-id", default="", help="aliyun VPC 开通必传")
-    parser.add_argument("--security-group-id", default="", help="aliyun VPC 开通必传")
     args = parser.parse_args(argv)
 
     try:
         ledger = Ledger(args.db)
-        p = _provider(args.provider)
+        p = _provider(args.provider, args.region)
         if args.command == "list-offers":
             out = p.list_offers(args.region)
         elif args.command == "create":

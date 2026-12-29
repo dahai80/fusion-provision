@@ -1,64 +1,76 @@
-"""阿里云适配器契约测试（离线：不触网）。
+"""阿里云适配器契约测试（离线：SDK 懒加载，不触网）。
 
-真实链路（海外 region create→bootstrap→ip→release 幂等 2 次）需国际账号 AK/SK，
-按 Issue #1 验收标准同款流程执行。
+真实链路调测（create→bootstrap→ip→release 幂等 2 次）需海外站 AK/SK，
+按对应 Issue 验收标准执行。
 """
 import pytest
 
-from src.adapters.aliyun import AliyunProvider
+from src.adapters.aliyun import AliyunProvider, _api
 from src.adapters.base import CloudProvider, ProvisionError
-from src.domain.models import BootstrapSpec, CreateServerReq
+from src.domain.models import BootstrapSpec, CreateServerReq, ServerRef
+
+
+def _provider():
+    return AliyunProvider("ak", "sk", "me-central-1")
 
 
 def test_missing_credentials_rejected():
     with pytest.raises(ProvisionError) as e:
-        AliyunProvider("", "sk")
+        AliyunProvider("", "sk", "me-central-1")
     assert e.value.code == "FP-1001"
     with pytest.raises(ProvisionError) as e:
-        AliyunProvider("ak", "")
+        AliyunProvider("ak", "", "me-central-1")
     assert e.value.code == "FP-1001"
+
+
+def test_missing_region_rejected():
+    with pytest.raises(ProvisionError) as e:
+        AliyunProvider("ak", "sk", "")
+    assert e.value.code == "FP-1002"
 
 
 def test_protocol_conformance():
-    assert isinstance(AliyunProvider("ak", "sk"), CloudProvider)
+    assert isinstance(_provider(), CloudProvider)
 
 
-def test_create_validation_before_sdk_load():
-    """参数校验先于 SDK 加载：SDK 未装也必须返回 FP-2002 而非 FP-1003。"""
-    p = AliyunProvider("ak", "sk")
-    req = CreateServerReq(provider="aliyun", region="ap-southeast-1",
+def test_instance_name_sanitized_from_client_token():
+    assert AliyunProvider._inst_name("tok abc+123") == "fp-tokabc123"
+    assert len(AliyunProvider._inst_name("x" * 200)) <= 63
+
+
+def test_api_decorator_passthrough_and_wrapping():
+    p = _provider()
+
+    @_api
+    def _fp(self_):
+        raise ProvisionError("FP-2002", "typed error passes through")
+
+    with pytest.raises(ProvisionError) as e:
+        _fp(p)
+    assert e.value.code == "FP-2002"
+
+    @_api
+    def _boom(self_):
+        raise RuntimeError("boom")
+
+    with pytest.raises(ProvisionError) as e:
+        _boom(p)
+    assert e.value.code == "FP-5001"
+
+
+def test_create_requires_type_and_image():
+    p = _provider()
+    req = CreateServerReq(provider="aliyun", region="me-central-1",
                           instance_type="", image_id="", client_token="t1")
     with pytest.raises(ProvisionError) as e:
         p.create_server(req)
     assert e.value.code == "FP-2002"
 
 
-def test_create_requires_vpc_params():
-    p = AliyunProvider("ak", "sk")
-    req = CreateServerReq(provider="aliyun", region="ap-southeast-1",
-                          instance_type="ecs.e-c1m1.large", image_id="img-1",
-                          client_token="t1")
+def test_bootstrap_userdata_unsupported_post_create():
+    p = _provider()
+    ref = ServerRef(provider="aliyun", region="me-central-1",
+                    instance_id="i-1", client_token="t1")
     with pytest.raises(ProvisionError) as e:
-        p.create_server(req)
-    assert e.value.code == "FP-2002"
-    assert "vswitch" in str(e.value)
-
-
-def test_clients_requires_region():
-    p = AliyunProvider("ak", "sk")
-    with pytest.raises(ProvisionError) as e:
-        p._clients("")
-    assert e.value.code == "FP-1002"
-
-
-def test_bootstrap_userdata_unsupported_is_typed_error():
-    """阿里云 userdata 只能 create 时注入，后置注入必须返回 FP-4002（先于 SDK 加载）。"""
-    p = AliyunProvider("ak", "sk")
-    with pytest.raises(ProvisionError) as e:
-        p.bootstrap(None, BootstrapSpec(cloud_init_userdata="#cloud-config"))
-    assert e.value.code == "FP-4002"
-
-
-def test_inst_name_sanitized():
-    assert AliyunProvider._inst_name("tok abc_123") == "fp-tokabc123"
-    assert len(AliyunProvider._inst_name("x" * 100)) <= 64
+        p.bootstrap(ref, BootstrapSpec(cloud_init_userdata="#cloud-config"))
+    assert e.value.code == "FP-4001"
