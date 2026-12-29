@@ -26,6 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["list-offers", "create", "ip", "status", "release"])
     parser.add_argument("--provider", default="gcp")
     parser.add_argument("--region", default="us-central1")
+    parser.add_argument("--zone", default="", help="GCP zone；缺省由适配器派生 {region}-a")
     parser.add_argument("--instance-type", default="")
     parser.add_argument("--image-id", default="")
     parser.add_argument("--client-token", default="")
@@ -70,7 +71,7 @@ def _make_req(args) -> "CreateServerReq":
     from ..domain.models import CreateServerReq
     import uuid
     return CreateServerReq(
-        provider=args.provider, region=args.region,
+        provider=args.provider, region=args.region, zone=args.zone or None,
         instance_type=args.instance_type, image_id=args.image_id,
         client_token=args.client_token or uuid.uuid4().hex,
     )

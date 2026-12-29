@@ -9,6 +9,7 @@ from typing import Optional
 class ServerStatus(str, Enum):
     CREATING = "creating"
     RUNNING = "running"
+    STOPPED = "stopped"
     RELEASED = "released"
     FAILED = "failed"
 
@@ -33,6 +34,7 @@ class CreateServerReq:
     client_token: str
     ssh_key_name: Optional[str] = None
     tags: dict = field(default_factory=dict)
+    zone: Optional[str] = None  # GCP 需 zone；缺省由适配器派生 {region}-a
 
 
 @dataclass(frozen=True)
@@ -42,6 +44,7 @@ class ServerRef:
     region: str
     instance_id: str
     client_token: str
+    zone: str = ""  # GCP 必填；其他厂商可为空
 
 
 @dataclass(frozen=True)

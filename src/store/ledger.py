@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS servers (
     client_token TEXT PRIMARY KEY,
     provider     TEXT NOT NULL,
     region       TEXT NOT NULL,
+    zone         TEXT DEFAULT '',
     instance_id  TEXT NOT NULL,
     status       TEXT NOT NULL,
     public_ip    TEXT,
@@ -46,9 +47,10 @@ class Ledger:
         with self._lock:
             try:
                 self._conn.execute(
-                    "INSERT INTO servers (client_token, provider, region, instance_id, status)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    (ref.client_token, ref.provider, ref.region, ref.instance_id, ServerStatus.CREATING.value),
+                    "INSERT INTO servers (client_token, provider, region, zone, instance_id, status)"
+                    " VALUES (?, ?, ?, ?, ?, ?)",
+                    (ref.client_token, ref.provider, ref.region, ref.zone,
+                     ref.instance_id, ServerStatus.CREATING.value),
                 )
                 self._conn.commit()
                 return True
@@ -87,7 +89,7 @@ class Ledger:
             return None
         return ServerState(
             ref=ServerRef(
-                provider=row["provider"], region=row["region"],
+                provider=row["provider"], region=row["region"], zone=row["zone"],
                 instance_id=row["instance_id"], client_token=row["client_token"],
             ),
             status=ServerStatus(row["status"]),
