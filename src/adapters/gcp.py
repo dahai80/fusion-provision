@@ -119,8 +119,10 @@ class GcpProvider:
 
     @staticmethod
     def _inst_name(client_token: str) -> str:
-        stem = re.sub(r"[^a-z0-9-]", "", client_token.lower()) or "srv"
-        return f"fp-{stem[:24]}"  # GCP 命名 ≤63 字符
+        # Character 24 in a canonical UUID is a hyphen. GCE names must end
+        # in a letter or digit. Keep the unmodified request_id for retries.
+        stem = re.sub(r"[^a-z0-9-]", "", client_token.lower())[:24].rstrip("-")
+        return f"fp-{stem or 'srv'}"
 
     @staticmethod
     def _addr_name(instance_id: str) -> str:
@@ -165,7 +167,7 @@ class GcpProvider:
                 ),
             )],
             # create 阶段不挂外网 access config：公网 IP 统一由 allocate_ip 以静态 IP 绑定
-            network_interfaces=[sdk.NetworkInterface(name="global/networks/default")],
+            network_interfaces=[sdk.NetworkInterface(network="global/networks/default")],
         )
         op = self._instances.insert(
             project=self._project, zone=zone,
@@ -193,13 +195,14 @@ class GcpProvider:
             self._wait(op, "address insert")
             addr = self._addresses.get(project=self._project, region=server.region,
                                        address=addr_name)
-        self._instances.add_access_config(
+        op = self._instances.add_access_config(
             project=self._project, zone=zone, instance=server.instance_id,
-            network_interface_name=_NIC,
+            network_interface=_NIC,
             access_config_resource=sdk.AccessConfig(
-                name=_ACCESS_CONFIG_NAME, type_="ONE_TO_ONE_NAT", nat_ip=addr.address,
+                name=_ACCESS_CONFIG_NAME, type_="ONE_TO_ONE_NAT", nat_i_p=addr.address,
             ),
         )
+        self._wait(op, "instance add access config")
         return IpRef(ip=addr.address, allocation_id=addr_name)
 
     @_api
@@ -212,11 +215,11 @@ class GcpProvider:
         public_ip = None
         for nic in inst.network_interfaces:
             for ac in nic.access_configs:
-                if ac.nat_ip:
-                    public_ip = IpRef(ip=ac.nat_ip,
+                if ac.nat_i_p:
+                    public_ip = IpRef(ip=ac.nat_i_p,
                                       allocation_id=self._addr_name(server.instance_id))
                     break
-        private_ip = inst.network_interfaces[0].network_ip if inst.network_interfaces else None
+        private_ip = inst.network_interfaces[0].network_i_p if inst.network_interfaces else None
         return ServerState(ref=server, status=status, public_ip=public_ip,
                            private_ip=private_ip, message=inst.status)
 
@@ -255,6 +258,8 @@ class GcpProvider:
             fingerprint=inst.metadata.fingerprint,
             items=[sdk.Items(key=k, value=v) for k, v in items.items()],
         )
-        self._instances.set_metadata(project=self._project, zone=zone,
-                                     instance=server.instance_id,
-                                     metadata_resource=metadata)
+        op = self._instances.set_metadata(
+            project=self._project, zone=zone, instance=server.instance_id,
+            metadata_resource=metadata,
+        )
+        self._wait(op, "instance set metadata")
