@@ -1,0 +1,35 @@
+# 完整开通流程声明 — 交由 fusion-cowork 状态机执行（本仓库禁止自写编排引擎）
+# 流程：创建实例(幂等) → 引导注入 → 申请绑定公网 IP → 确认运行态
+name: full-provision
+version: 1
+trigger:
+  type: manual
+  params: [provider, region, instance_type, image_id, client_token]
+steps:
+  - id: create-server
+    type: task
+    action: fusion-provision.create
+    params:
+      provider: "${params.provider}"
+      region: "${params.region}"
+      instance_type: "${params.instance_type}"
+      image_id: "${params.image_id}"
+      client_token: "${params.client_token}"
+    retry: { max_attempts: 3, backoff: exponential }   # 重试策略由 cowork 承载
+  - id: bootstrap
+    type: task
+    action: fusion-provision.bootstrap
+    requires: [create-server]
+    approval: optional          # 注入 SSH key 前可选人工确认
+  - id: allocate-ip
+    type: task
+    action: fusion-provision.ip
+    requires: [bootstrap]
+  - id: verify-running
+    type: task
+    action: fusion-provision.status
+    requires: [allocate-ip]
+    assert: status == "running"
+outputs:
+  instance_id: "${steps.create-server.instance_id}"
+  public_ip: "${steps.allocate-ip.ip}"
