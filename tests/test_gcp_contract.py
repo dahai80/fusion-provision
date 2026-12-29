@@ -32,11 +32,12 @@ def test_instance_name_sanitized_from_client_token():
     assert len(GcpProvider._inst_name("x" * 100)) <= 63
 
 
-def test_clients_without_sdk_raises_fp_1003():
+def test_clients_without_sdk_or_credentials_raises_typed_error():
     p = GcpProvider("my-project")
     with pytest.raises(ProvisionError) as e:
         p._clients()
-    assert e.value.code == "FP-1003"
+    # SDK 未装 → FP-1003；SDK 已装但无 ADC 凭证 → FP-1001
+    assert e.value.code in ("FP-1003", "FP-1001")
 
 
 def test_api_decorator_passthrough_and_wrapping():

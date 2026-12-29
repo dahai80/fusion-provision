@@ -9,7 +9,7 @@ from pathlib import Path
 
 from ..adapters.base import ProvisionError
 from ..adapters.gcp import GcpProvider
-from ..domain.models import ServerStatus
+from ..domain.models import BootstrapSpec, ServerStatus
 from ..store.ledger import Ledger
 
 LEDGER_PATH = Path(os.environ.get("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
@@ -23,7 +23,8 @@ def _provider(name: str):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="fusion-provision")
-    parser.add_argument("command", choices=["list-offers", "create", "ip", "status", "release"])
+    parser.add_argument("command",
+                        choices=["list-offers", "create", "ip", "status", "bootstrap", "release"])
     parser.add_argument("--provider", default="gcp")
     parser.add_argument("--region", default="us-central1")
     parser.add_argument("--zone", default="", help="GCP zone；缺省由适配器派生 {region}-a")
@@ -32,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--client-token", default="")
     parser.add_argument("--instance-id", default="")
     parser.add_argument("--db", type=Path, default=LEDGER_PATH)
+    parser.add_argument("--ssh-key", default="", help="bootstrap: SSH 公钥全文")
+    parser.add_argument("--userdata", default="", help="bootstrap: cloud-init userdata")
+    parser.add_argument("--install-cmd", action="append", default=[], help="bootstrap: 可重复，按序执行")
     args = parser.parse_args(argv)
 
     try:
@@ -53,6 +57,14 @@ def main(argv: list[str] | None = None) -> int:
             ledger.update_state(ref.client_token, ServerStatus.RUNNING, public_ip=out.ip, allocation_id=out.allocation_id)
         elif args.command == "status":
             out = p.get_server(_require_ref(ledger, args)) if args.instance_id else ledger.list_active()
+        elif args.command == "bootstrap":
+            ref = _require_ref(ledger, args)
+            if not (args.ssh_key or args.userdata or args.install_cmd):
+                raise ProvisionError("FP-4002", "bootstrap 需至少一项：--ssh-key / --userdata / --install-cmd")
+            p.bootstrap(ref, BootstrapSpec(ssh_public_key=args.ssh_key or None,
+                                           cloud_init_userdata=args.userdata or None,
+                                           install_commands=tuple(args.install_cmd)))
+            out = {"bootstrapped": ref.instance_id}
         elif args.command == "release":
             ref = _require_ref(ledger, args)
             p.release_server(ref)

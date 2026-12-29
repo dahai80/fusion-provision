@@ -73,16 +73,19 @@ class GcpProvider:
         if self._instances is None:
             try:
                 from google.cloud import compute_v1
+
+                self._sdk = compute_v1
+                self._instances = compute_v1.InstancesClient()
+                self._addresses = compute_v1.AddressesClient()
+                self._machine_types = compute_v1.MachineTypesClient()
+                self._images = compute_v1.ImagesClient()
             except ImportError as e:
                 raise ProvisionError(
                     "FP-1003",
                     "google-cloud-compute 未安装: pip install 'fusion-provision[gcp]'",
                 ) from e
-            self._sdk = compute_v1
-            self._instances = compute_v1.InstancesClient()
-            self._addresses = compute_v1.AddressesClient()
-            self._machine_types = compute_v1.MachineTypesClient()
-            self._images = compute_v1.ImagesClient()
+            except Exception as e:  # SDK 已装但 ADC 凭证缺失/无效等
+                raise self._map_error(e) from e
         return self._sdk
 
     @staticmethod
