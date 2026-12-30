@@ -13,8 +13,16 @@ Fusion L4 domain app: automated provisioning of cloud servers (ECS) and public I
 ## Install
 
 ```bash
-pip install fusion-provision   # SDKs bundled as required dependencies
+# Within the fusion workspace (uses the shared root venv):
+pip install -e .
+
+# Standalone (SDKs bundled as required dependencies):
+pip install fusion-provision
 ```
+
+Requires Python >= 3.12. Credential and ledger-path env reads go through
+`fusion_core.config.get_env` (single-point resolution); see the Credentials
+table above for the environment variables each provider consumes.
 
 ## CLI
 
