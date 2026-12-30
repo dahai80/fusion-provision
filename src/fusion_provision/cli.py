@@ -3,36 +3,31 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 import uuid
 from pathlib import Path
+
+from fusion_core.config import get_env
 
 from .adapters.aliyun import AliyunProvider
 from .adapters.base import ProvisionError
 from .adapters.gcp import GcpProvider
 from .adapters.oci import OciProvider
+from .credentials import resolve_provider_config
 from .domain.models import BootstrapSpec, CreateServerReq, ServerRef, ServerStatus
 from .store.ledger import Ledger
 
-LEDGER_PATH = Path(os.environ.get("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
+LEDGER_PATH = Path(get_env("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
 
 
 def _provider(name: str, region: str):
+    cfg = resolve_provider_config(name, region=region)
     if name == "gcp":
-        return GcpProvider(project_id=os.environ.get("GCP_PROJECT_ID", ""))
+        return GcpProvider(**cfg)
     if name == "aliyun":
-        return AliyunProvider(
-            access_key_id=os.environ.get("ALIYUN_ACCESS_KEY_ID", ""),
-            access_key_secret=os.environ.get("ALIYUN_ACCESS_KEY_SECRET", ""),
-            region=region,
-        )
+        return AliyunProvider(**cfg)
     if name == "oci":
-        return OciProvider(
-            compartment_id=os.environ.get("OCI_COMPARTMENT_ID", ""),
-            profile=os.environ.get("OCI_PROFILE", "DEFAULT"),
-            region=os.environ.get("OCI_REGION", ""),
-        )
+        return OciProvider(**cfg)
     raise ProvisionError("FP-1002", f"unknown provider: {name} (supported: gcp, aliyun, oci)")
 
 
