@@ -3,35 +3,31 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
+import uuid
 from pathlib import Path
 
-from ..adapters.aliyun import AliyunProvider
-from ..adapters.base import ProvisionError
-from ..adapters.gcp import GcpProvider
-from ..adapters.oci import OciProvider
-from ..domain.models import BootstrapSpec, ServerStatus
-from ..store.ledger import Ledger
+from fusion_core.config import get_env
 
-LEDGER_PATH = Path(os.environ.get("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
+from .adapters.aliyun import AliyunProvider
+from .adapters.base import ProvisionError
+from .adapters.gcp import GcpProvider
+from .adapters.oci import OciProvider
+from .credentials import resolve_provider_config
+from .domain.models import BootstrapSpec, CreateServerReq, ServerRef, ServerStatus
+from .store.ledger import Ledger
+
+LEDGER_PATH = Path(get_env("FUSION_PROVISION_DB", "~/.fusion/provision/ledger.db")).expanduser()
 
 
 def _provider(name: str, region: str):
+    cfg = resolve_provider_config(name, region=region)
     if name == "gcp":
-        return GcpProvider(project_id=os.environ.get("GCP_PROJECT_ID", ""))
+        return GcpProvider(**cfg)
     if name == "aliyun":
-        return AliyunProvider(
-            access_key_id=os.environ.get("ALIYUN_ACCESS_KEY_ID", ""),
-            access_key_secret=os.environ.get("ALIYUN_ACCESS_KEY_SECRET", ""),
-            region=region,
-        )
+        return AliyunProvider(**cfg)
     if name == "oci":
-        return OciProvider(
-            compartment_id=os.environ.get("OCI_COMPARTMENT_ID", ""),
-            profile=os.environ.get("OCI_PROFILE", "DEFAULT"),
-            region=os.environ.get("OCI_REGION", ""),
-        )
+        return OciProvider(**cfg)
     raise ProvisionError("FP-1002", f"unknown provider: {name} (supported: gcp, aliyun, oci)")
 
 
@@ -70,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "ip":
             ref = _require_ref(ledger, args)
             out = p.allocate_ip(ref)
-            ledger.update_state(ref.client_token, ServerStatus.RUNNING, public_ip=out.ip, allocation_id=out.allocation_id)
+            ledger.update_state(ref.client_token, ServerStatus.RUNNING,
+                                public_ip=out.ip, allocation_id=out.allocation_id)
         elif args.command == "status":
             out = p.get_server(_require_ref(ledger, args)) if args.instance_id else ledger.list_active()
         elif args.command == "bootstrap":
@@ -95,9 +92,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _make_req(args) -> "CreateServerReq":
-    from ..domain.models import CreateServerReq
-    import uuid
+def _make_req(args) -> CreateServerReq:
     return CreateServerReq(
         provider=args.provider, region=args.region, zone=args.zone or None,
         instance_type=args.instance_type, image_id=args.image_id,
@@ -107,7 +102,7 @@ def _make_req(args) -> "CreateServerReq":
     )
 
 
-def _require_ref(ledger: Ledger, args) -> "ServerRef":
+def _require_ref(ledger: Ledger, args) -> ServerRef:
     state = ledger.find_by_token(args.client_token) if args.client_token else None
     if state is None and args.instance_id:
         for s in ledger.list_active():

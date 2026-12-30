@@ -5,9 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from src.adapters.base import ProvisionError
-from src.adapters.gcp import GcpProvider
-from src.domain.models import BootstrapSpec, CreateServerReq, ServerRef
+from fusion_provision.adapters.base import ProvisionError
+from fusion_provision.adapters.gcp import GcpProvider
+from fusion_provision.domain.models import BootstrapSpec, CreateServerReq, ServerRef
 
 
 def _provider():

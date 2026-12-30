@@ -3,8 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.models import ServerRef, ServerStatus
-from src.store.ledger import Ledger
+from fusion_provision.domain.models import ServerRef, ServerStatus
+from fusion_provision.store.ledger import Ledger
 
 
 @pytest.fixture()
