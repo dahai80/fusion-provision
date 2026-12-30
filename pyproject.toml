@@ -2,22 +2,31 @@
 name = "fusion-provision"
 version = "0.1.0"
 description = "Fusion L4 domain app: automated provisioning of cloud ECS / lightweight servers / public IPs (thin glue over cloud provider OpenAPIs)"
-requires-python = ">=3.11"
-dependencies = ["google-cloud-compute>=1.19", "alibabacloud-ecs20140526>=4.0", "oci>=2.0"]
+requires-python = ">=3.12"
+dependencies = ["fusion-core", "google-cloud-compute>=1.19", "alibabacloud-ecs20140526>=4.0", "oci>=2.0"]
 
 [project.optional-dependencies]
 aliyun = ["alibabacloud-ecs20140526>=4.0", "alibabacloud-tea-openapi>=0.3"]
 dev = ["pytest>=8.0"]
 
 [project.scripts]
-fusion-provision = "src.app.cli:main"
+fusion-provision = "fusion_provision.cli:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
-include = ["src*"]
+where = ["src"]
+include = ["fusion_provision*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

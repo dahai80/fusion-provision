@@ -5,9 +5,9 @@
 """
 import pytest
 
-from src.adapters.aliyun import AliyunProvider, _api
-from src.adapters.base import CloudProvider, ProvisionError
-from src.domain.models import BootstrapSpec, CreateServerReq, ServerRef
+from fusion_provision.adapters.aliyun import AliyunProvider, _api
+from fusion_provision.adapters.base import CloudProvider, ProvisionError
+from fusion_provision.domain.models import BootstrapSpec, CreateServerReq, ServerRef
 
 
 def _provider():

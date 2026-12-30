@@ -1,9 +1,9 @@
 """OCI adapter contract tests (offline: SDK lazy-loaded, no network)."""
 import pytest
 
-from src.adapters.base import CloudProvider, ProvisionError
-from src.adapters.oci import OciProvider, _api
-from src.domain.models import BootstrapSpec, CreateServerReq, ServerRef
+from fusion_provision.adapters.base import CloudProvider, ProvisionError
+from fusion_provision.adapters.oci import OciProvider, _api
+from fusion_provision.domain.models import BootstrapSpec, CreateServerReq, ServerRef
 
 
 def _provider():

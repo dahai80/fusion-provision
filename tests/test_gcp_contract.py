@@ -5,9 +5,9 @@
 """
 import pytest
 
-from src.adapters.base import CloudProvider, ProvisionError
-from src.adapters.gcp import GcpProvider, _api
-from src.domain.models import CreateServerReq
+from fusion_provision.adapters.base import CloudProvider, ProvisionError
+from fusion_provision.adapters.gcp import GcpProvider, _api
+from fusion_provision.domain.models import CreateServerReq
 
 
 def test_missing_project_rejected():

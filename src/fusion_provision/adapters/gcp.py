@@ -91,7 +91,6 @@ class GcpProvider:
     @staticmethod
     def _map_error(e: Exception) -> ProvisionError:
         try:
-            from google.api_core.exceptions import GoogleAPIError
             from google.auth.exceptions import GoogleAuthError
         except ImportError:
             return ProvisionError(
@@ -138,7 +137,7 @@ class GcpProvider:
 
     @_api
     def list_offers(self, region: str) -> list[Offer]:
-        sdk = self._clients()
+        self._clients()
         zone = self._zone(region)
         image = self._images.get_from_family(
             project=_DEFAULT_IMAGE_PROJECT, family=_DEFAULT_IMAGE_FAMILY
@@ -207,7 +206,7 @@ class GcpProvider:
 
     @_api
     def get_server(self, server: ServerRef) -> ServerState:
-        sdk = self._clients()
+        self._clients()
         zone = self._zone(server.zone or server.region)
         inst = self._instances.get(project=self._project, zone=zone,
                                    instance=server.instance_id)
@@ -227,7 +226,7 @@ class GcpProvider:
     def release_server(self, server: ServerRef) -> None:
         from google.api_core.exceptions import NotFound
 
-        sdk = self._clients()
+        self._clients()
         zone = self._zone(server.zone or server.region)
         op = self._instances.delete(project=self._project, zone=zone,
                                     instance=server.instance_id)
